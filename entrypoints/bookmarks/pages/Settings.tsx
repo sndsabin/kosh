@@ -2,8 +2,10 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { ArrowLeft, Download, Loader2, Moon, Sun, Upload } from "lucide-react";
 
+import useBanner from "@/entrypoints/bookmarks/hooks/useBanner";
 import { refreshBookmarkData, useBookmarkStore } from "../store/bookmarkStore";
 
+import { importBookmarks } from "@/lib/import";
 import { exportBookmarks } from "@/lib/export";
 
 import Switch from "../components/Switch";
@@ -13,8 +15,6 @@ import SettingItem from "../components/SettingItem";
 import { THEME_MODE_DARK, THEME_MODE_LIGHT } from "@/constants";
 
 import type { Theme } from "@/types";
-import useBanner from "@/hooks/useBanner";
-import { importBookmarks } from "@/lib/import";
 
 interface Props {
   theme: Theme;
@@ -29,96 +29,115 @@ const Settings = ({ theme, onToggleTheme }: Props) => {
   const isImporting = useBookmarkStore((store) => store.isImporting);
   const setIsImporting = useBookmarkStore((store) => store.setIsImporting);
 
+  const segmentedButtonClass = (isActive: boolean) =>
+    `flex h-7 items-center gap-1.5 rounded-[7px] px-2.5 text-[12.5px] ${
+      isActive
+        ? "bg-hover text-ink shadow-[inset_0_0_0_1px_var(--line)]"
+        : "text-muted hover:text-ink"
+    }`;
+
   return (
-    <div className="mx-auto flex h-screen max-w-xl flex-col px-6 py-8">
-      <Link
-        to="/"
-        className="text-ink-muted hover:text-ink dark:text-paper-muted dark:hover:text-paper mb-8 flex w-fit items-center gap-2 text-sm transition-colors"
-      >
-        <ArrowLeft size={16} />
-        Back to dashboard
-      </Link>
-
-      <h1 className="text-xl font-semibold tracking-tight">Settings</h1>
-      <p className="text-ink-muted dark:text-paper-muted mt-1 text-sm">Available configurations</p>
-
-      <div className="divide-surface-border dark:divide-night-border mt-8 flex flex-col divide-y">
-        <SettingItem title="Appearance" description="Switch between light and dark mode.">
-          <button
-            onClick={() => onToggleTheme()}
-            className="border-surface-border text-ink-muted hover:text-ink dark:border-night-border dark:text-paper-muted dark:hover:text-paper flex items-center gap-2 rounded-lg border px-3 py-2 text-sm transition-colors"
-          >
-            {theme === THEME_MODE_DARK ? <Sun size={16} /> : <Moon size={16} />}
-            {theme === THEME_MODE_DARK ? THEME_MODE_LIGHT : THEME_MODE_DARK}
-          </button>
-        </SettingItem>
-
-        <SettingItem title="Show support banner" description="Switch to hide the support banner.">
-          <Switch checked={showBanner} onChange={toggleBanner} label="Show support banner." />
-        </SettingItem>
-
-        <SettingItem
-          title="Export bookmarks"
-          description={`Download all bookmarks as an .html file.`}
+    <div className="h-screen scrollbar-thin overflow-y-auto">
+      <div className="mx-auto flex max-w-xl flex-col gap-7 px-6 py-8">
+        <Link
+          to="/"
+          className="text-muted hover:text-ink flex w-fit items-center gap-2 text-[13px]"
         >
-          <button
-            onClick={() => {
-              exportBookmarks().catch((err: unknown) => {
-                setError(err instanceof Error ? err.message : String(err));
-              });
-            }}
-            className="border-surface-border text-ink-muted hover:text-ink dark:border-night-border dark:text-paper-muted dark:hover:text-paper flex items-center gap-2 rounded-lg border px-3 py-2 text-sm transition-colors"
+          <ArrowLeft size={16} />
+          Back to dashboard
+        </Link>
+
+        <h1 className="text-[22px] font-semibold tracking-tight">Settings</h1>
+
+        {error && <ErrorAlert message={error} onDismiss={() => setError(null)} />}
+
+        <div className="flex flex-col">
+          <SettingItem title="Appearance" description="Switch between light and dark mode.">
+            <div role="group" aria-label="Theme" className="control flex h-auto gap-0.5 p-[3px]">
+              <button
+                type="button"
+                onClick={() => theme !== THEME_MODE_LIGHT && onToggleTheme()}
+                className={segmentedButtonClass(theme === THEME_MODE_LIGHT)}
+              >
+                <Sun size={13} /> Light
+              </button>
+
+              <button
+                type="button"
+                onClick={() => theme !== THEME_MODE_DARK && onToggleTheme()}
+                className={segmentedButtonClass(theme === THEME_MODE_DARK)}
+              >
+                <Moon size={13} /> Dark
+              </button>
+            </div>
+          </SettingItem>
+
+          <SettingItem title="Show support banner" description="Switch to hide the support banner.">
+            <Switch checked={showBanner} onChange={toggleBanner} label="Show support banner." />
+          </SettingItem>
+
+          <SettingItem
+            title="Export bookmarks"
+            description={`Download all bookmarks as an .html file.`}
           >
-            <Download size={16} />
-            Export
-          </button>
-        </SettingItem>
-
-        <SettingItem title="Import bookmarks" description={`Import bookmarks (.html supported)`}>
-          <label className="border-surface-border text-ink-muted hover:text-ink dark:border-night-border dark:text-paper-muted dark:hover:text-paper flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-sm transition-colors">
-            {isImporting ? (
-              <>
-                <Loader2 size={16} className="animate-spin" /> Importing
-              </>
-            ) : (
-              <>
-                <Upload size={16} /> Import
-              </>
-            )}
-            <input
-              type="file"
-              disabled={isImporting ? true : false}
-              accept=".html"
-              className="hidden"
-              onChange={(e) => {
-                const file = e.target.files?.[0];
-
-                if (!file) {
-                  return;
-                }
-
-                setIsImporting(true);
-
-                importBookmarks(file)
-                  .then(() => {
-                    navigate("/");
-                  })
-                  .catch((err: unknown) => {
-                    setError(err instanceof Error ? err.message : String(err));
-                  })
-                  .finally(() => {
-                    // sync as we have turned off listener while import
-                    refreshBookmarkData();
-                    setIsImporting(false);
-                  });
+            <button
+              type="button"
+              onClick={() => {
+                exportBookmarks().catch((err: unknown) => {
+                  setError(err instanceof Error ? err.message : String(err));
+                });
               }}
-            />
-          </label>
-        </SettingItem>
-      </div>
+              className="control flex items-center gap-2 px-3 text-[13px]"
+            >
+              <Download size={15} />
+              Export
+            </button>
+          </SettingItem>
 
-      <div className="relative z-99">
-        {error && <ErrorAlert message={error} className="mx-4" />}
+          <SettingItem title="Import bookmarks" description={`Import bookmarks (.html supported)`}>
+            <label
+              className={`control relative flex items-center gap-2 px-3 text-[13px] ${isImporting ? "opacity-60" : "cursor-pointer"}`}
+            >
+              {isImporting ? (
+                <>
+                  <Loader2 size={15} className="animate-spin" /> Importing
+                </>
+              ) : (
+                <>
+                  <Upload size={15} /> Import
+                </>
+              )}
+              <input
+                type="file"
+                accept=".html,text/html"
+                disabled={isImporting}
+                className="absolute inset-0 cursor-pointer opacity-0"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+
+                  if (!file) {
+                    return;
+                  }
+
+                  setIsImporting(true);
+
+                  importBookmarks(file)
+                    .then(() => {
+                      navigate("/");
+                    })
+                    .catch((err: unknown) => {
+                      setError(err instanceof Error ? err.message : String(err));
+                    })
+                    .finally(() => {
+                      // sync as we have turned off listener while import
+                      refreshBookmarkData();
+                      setIsImporting(false);
+                    });
+                }}
+              />
+            </label>
+          </SettingItem>
+        </div>
       </div>
     </div>
   );

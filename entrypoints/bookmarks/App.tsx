@@ -6,6 +6,8 @@ import About from "./pages/About";
 import Settings from "./pages/Settings";
 import Dashboard from "./pages/Dashboard";
 
+import ConfirmDialog from "./components/ConfirmDialog";
+
 const App = () => {
   const { theme, toggleTheme } = useTheme();
 
@@ -16,6 +18,7 @@ const App = () => {
         <Route path="/settings" element={<Settings theme={theme} onToggleTheme={toggleTheme} />} />
         <Route path="/about" element={<About />} />
       </Routes>
+      <ConfirmDialog />
     </HashRouter>
   );
 };

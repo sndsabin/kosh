@@ -1,20 +1,27 @@
-import { useMemo } from "react";
-import { LayoutGrid, List, Menu, Moon, Search, Sun, X } from "lucide-react";
+import {
+  LayoutGrid,
+  List,
+  Moon,
+  PanelLeft,
+  Search,
+  Sun,
+  ChevronDown,
+  ArrowDownWideNarrow,
+} from "lucide-react";
 
 import { useDashboardStore } from "../store/dashboardStore";
 
 import { formatTitle } from "@/lib/formatter";
 
-import ViewButton from "./ViewButton";
 import IconButton from "./IconButton";
 
 import {
-  SORT_MODE_ALPHABETIC,
-  SORT_MODE_OLDEST,
-  SORT_MODE_RECENT,
   THEME_MODE_DARK,
   VIEW_MODE_GRID,
   VIEW_MODE_LIST,
+  SORT_MODE_OLDEST,
+  SORT_MODE_RECENT,
+  SORT_MODE_ALPHABETIC,
 } from "@/constants";
 
 import type { SortMode, Theme } from "@/types";
@@ -35,69 +42,85 @@ const Header = ({ theme, onToggleTheme }: Props) => {
   const isSidebarOpen = useDashboardStore((state) => state.isSidebarOpen);
   const toggleSidebar = useDashboardStore((state) => state.toggleSidebar);
 
-  const title = useMemo(() => {
-    return formatTitle(selectedFolderName);
-  }, [selectedFolderName]);
+  const title = formatTitle(selectedFolderName);
+
+  const segmentedButtonClass = (isActive: boolean) =>
+    `flex w-[30px] items-center justify-center rounded-[7px] ${isActive ? "bg-hover text-ink shadow-[inset_0_0_0_1px_var(--line)]" : "text-muted hover:text-ink"}`;
 
   return (
-    <header className="border-surface-border dark:border-night-border flex flex-wrap items-center gap-3 border-b px-6 py-4">
+    <header className="flex flex-wrap items-center gap-2.5">
       <IconButton
         onClick={toggleSidebar}
-        className="text-ink-muted hover:bg-ink/5 hover:text-ink dark:text-paper-muted dark:hover:text-paper mr-2 rounded-lg p-2 transition-colors dark:hover:bg-white/5"
+        className="h-9 w-9"
         title={isSidebarOpen ? "Close sidebar" : "Open sidebar"}
       >
-        {isSidebarOpen ? <X size={20} strokeWidth={2} /> : <Menu size={20} strokeWidth={2} />}
+        <PanelLeft size={18} />
       </IconButton>
 
-      <h1 className="shrink-0 text-lg font-semibold tracking-tight">{title}</h1>
+      <div className="ml-1 flex min-w-[140px] flex-1 basis-0 items-baseline gap-1.5">
+        <h1 className="truncate text-xl font-semibold tracking-tight" title={title}>
+          {title}
+        </h1>
+      </div>
 
-      <div className="relative ml-auto max-w-md flex-1">
-        <Search
-          size={16}
-          className="text-ink-muted dark:text-paper-muted pointer-events-none absolute top-1/2 left-3 -translate-y-1/2"
-        />
+      <label className="control relative flex w-[340px] max-w-full items-center pr-3 pl-9">
+        <Search size={15} className="text-muted pointer-events-none absolute left-3" />
         <input
           type="text"
-          id="search-query"
           value={query ?? ""}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Search bookmarks"
-          className="border-surface-border bg-surface-alt placeholder:text-ink-muted focus:border-accent dark:border-night-border dark:bg-night-elevated dark:placeholder:text-paper-muted w-full rounded-full border py-2 pr-3 pl-9 text-sm transition-colors outline-none"
+          className="placeholder:text-muted min-w-0 flex-1 bg-transparent text-[13.5px] outline-none"
+        />
+      </label>
+
+      <div className="relative">
+        <ArrowDownWideNarrow
+          size={14}
+          className="text-muted pointer-events-none absolute top-1/2 left-3 -translate-y-1/2"
+        />
+        <select
+          id="sort-order"
+          value={sortMode}
+          onChange={(e) => {
+            setSortMode(e.target.value as SortMode);
+          }}
+          className="control cursor-pointer appearance-none py-0 pr-8 pl-8 text-[13.5px] outline-none"
+        >
+          <option value={SORT_MODE_RECENT}>Recent</option>
+          <option value={SORT_MODE_OLDEST}>Oldest</option>
+          <option value={SORT_MODE_ALPHABETIC}>A–Z</option>
+        </select>
+
+        <ChevronDown
+          size={13}
+          className="text-muted pointer-events-none absolute top-1/2 right-3 -translate-y-1/2"
         />
       </div>
 
-      <select
-        id="sort-order"
-        value={sortMode}
-        onChange={(e) => {
-          setSortMode(e.target.value as SortMode);
-        }}
-        className="border-surface-border bg-surface-alt focus:border-accent dark:border-night-border dark:bg-night-elevated shrink-0 rounded-full border px-3 py-2 text-sm outline-none"
-      >
-        <option value={SORT_MODE_RECENT}>Recent</option>
-        <option value={SORT_MODE_OLDEST}>Oldest</option>
-        <option value={SORT_MODE_ALPHABETIC}>A–Z</option>
-      </select>
-
-      <div className="border-surface-border dark:border-night-border flex shrink-0 items-center gap-1 rounded-full border p-1">
-        <ViewButton
-          isActive={viewMode === VIEW_MODE_LIST}
+      <div role="group" aria-label="View" className="control flex gap-0.5 p-[3px]">
+        <button
+          type="button"
           onClick={() => setViewMode(VIEW_MODE_LIST)}
-          label="List view"
-          icon={<List size={16} strokeWidth={2} />}
-        />
-        <ViewButton
-          isActive={viewMode === VIEW_MODE_GRID}
+          aria-label="List view"
+          className={segmentedButtonClass(viewMode === VIEW_MODE_LIST)}
+        >
+          <List size={15} />
+        </button>
+        <button
+          type="button"
           onClick={() => setViewMode(VIEW_MODE_GRID)}
-          label="Grid view"
-          icon={<LayoutGrid size={16} strokeWidth={2} />}
-        />
+          aria-label="Grid view"
+          className={segmentedButtonClass(viewMode === VIEW_MODE_GRID)}
+        >
+          <LayoutGrid size={15} />
+        </button>
       </div>
 
       <button
         onClick={onToggleTheme}
-        aria-label="Toggle dark mode"
-        className="border-surface-border text-ink-muted hover:text-ink dark:border-night-border dark:text-paper-muted dark:hover:text-paper shrink-0 rounded-full border p-2 transition-colors"
+        aria-label={theme === THEME_MODE_DARK ? "Switch to light mode" : "Switch to dark mode"}
+        className="control text-ink-2 hover:text-ink flex w-9 items-center justify-center"
       >
         {theme === THEME_MODE_DARK ? <Sun size={16} /> : <Moon size={16} />}
       </button>

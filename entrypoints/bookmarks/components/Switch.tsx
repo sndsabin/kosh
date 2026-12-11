@@ -1,7 +1,7 @@
 interface Props {
   checked: boolean;
   label: string;
-  onChange: (val: boolean) => void;
+  onChange: (checked: boolean) => void;
 }
 
 const Switch = ({ checked, label, onChange }: Props) => {
@@ -12,14 +12,10 @@ const Switch = ({ checked, label, onChange }: Props) => {
       aria-checked={checked}
       aria-label={label}
       onClick={() => onChange(!checked)}
-      className={`focus-visible:outline-accent relative h-6 w-11 shrink-0 rounded-full transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 ${
-        checked ? "bg-accent" : "bg-ink/15 dark:bg-paper/15"
-      }`}
+      className={`relative h-6 w-10 shrink-0 rounded-full transition-colors ${checked ? "bg-accent" : "bg-line"}`}
     >
       <span
-        className={`absolute top-0.5 left-0.5 h-5 w-5 rounded-full bg-white shadow-sm transition-transform duration-150 ${
-          checked ? "translate-x-5" : "translate-x-0"
-        }`}
+        className={`absolute top-[3px] h-[18px] w-[18px] rounded-full bg-white shadow transition-[left] ${checked ? "left-[19px]" : "left-[3px]"}`}
       />
     </button>
   );

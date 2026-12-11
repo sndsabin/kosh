@@ -125,3 +125,9 @@ export function buildFoldersPath(folders: Folder[]) {
 
   return paths;
 }
+
+// the first 4 levels step 16 px, deeper levels only 8px
+// so deeply nested folders keep room
+export function getTreeIndent(depth: number) {
+  return 8 + Math.min(depth, 4) * 16 + Math.max(0, depth - 4) * 8;
+}

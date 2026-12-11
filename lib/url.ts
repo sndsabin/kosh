@@ -21,7 +21,7 @@ export function getDomainLabel(url: string) {
     const hostname = new URL(url).hostname.replace(/^www\./, "");
     const domainName = hostname.split(".")[0];
 
-    return domainName && domainName.length > 1 ? domainName : null;
+    return domainName || null;
   } catch {
     return null;
   }

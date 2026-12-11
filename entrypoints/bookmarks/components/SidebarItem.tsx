@@ -1,19 +1,20 @@
-import { useState } from "react";
-import { ChevronRight, FolderPlus, Pencil, Trash2 } from "lucide-react";
+import { useState, useRef, type DragEvent, useEffect } from "react";
+import { ChevronRight, Folder, FolderPlus, Pencil, Trash2 } from "lucide-react";
 
+import { useConfirmStore } from "../store/confirmStore";
 import { useBookmarkStore } from "../store/bookmarkStore";
 import { useDashboardStore } from "../store/dashboardStore";
 
-import { moveBookmark } from "@/lib/bookmark";
+import { getTreeIndent } from "@/lib/folder";
 
 import IconButton from "./IconButton";
 
 import {
-  ACTION_CREATE_FOLDER,
-  ACTION_RENAME_FOLDER,
-  ALL_BOOKMARKS_FOLDER,
-  DRAG_TYPE_BOOKMARK,
   DRAG_TYPE_FOLDER,
+  DRAG_TYPE_BOOKMARK,
+  ALL_BOOKMARKS_FOLDER,
+  AUTO_EXPAND_DELAY_MS,
+  DRAGITEM_TYPE_FOLDER,
   KEY_ENTER,
   KEY_ESCAPE,
 } from "@/constants";
@@ -25,166 +26,184 @@ interface Props {
   depth: number;
 }
 
-interface NewFolderState {
-  name: string;
-  parentId: string;
-}
-
-interface RenameFolderState {
-  id: string;
-  originalName: string;
-  newName: string;
-}
-
 const SidebarItem = ({ node, depth }: Props) => {
   const [isExpanded, setIsExpanded] = useState(false);
-  const [dragOverId, setDragOverId] = useState<string | null>(null);
-  const [renameFolderDraft, setRenameFolderDraft] = useState<RenameFolderState>({
-    id: "",
-    originalName: "",
-    newName: "",
-  });
-  const [newFolderDraft, setNewFolderDraft] = useState<NewFolderState>({
-    name: "",
-    parentId: "",
-  });
+  const [renaming, setRenaming] = useState<string | null>(null);
+  const [newFolder, setNewFolder] = useState<string | null>(null);
+  const [expanding, setExpanding] = useState(false);
+  const [isDraggedOver, setIsDraggedOver] = useState(false);
+  const expandTimer = useRef<number | undefined>(undefined);
 
   const setError = useDashboardStore((state) => state.setError);
-  const isSelected = useDashboardStore((state) => state.selectedFolder.id === node.id);
+  const dragItem = useDashboardStore((state) => state.dragItem);
+  const setDragItem = useDashboardStore((state) => state.setDragItem);
   const setSelectedFolder = useDashboardStore((state) => state.setSelectedFolder);
+  const isSelected = useDashboardStore((state) => state.selectedFolder.id === node.id);
 
+  const moveFolder = useBookmarkStore((state) => state.moveFolder);
   const createFolder = useBookmarkStore((store) => store.createFolder);
   const renameFolder = useBookmarkStore((state) => state.renameFolder);
-  const moveFolder = useBookmarkStore((state) => state.moveFolder);
   const deleteFolder = useBookmarkStore((state) => state.deleteFolder);
+  const moveBookmark = useBookmarkStore((state) => state.moveBookmark);
 
-  const indent = 12 + depth * 16;
+  const confirmDeletion = useConfirmStore((state) => state.confirm);
+
+  const indent = getTreeIndent(depth);
   const hasChildren = node.children.length > 0;
-  const isDraggedOver = dragOverId === node.id;
-  const isRenaming = renameFolderDraft.id !== "";
+  const childIndent = getTreeIndent(depth + 1);
 
-  const handleCreateNewFolder = async () => {
-    const trimmedName = newFolderDraft.name.trim();
-    const parentId = newFolderDraft.parentId;
+  useEffect(() => {
+    return () => clearTimeout(expandTimer.current);
+  }, []);
 
-    if (!parentId || !trimmedName) {
-      cancelNewFolderCreation();
+  const commitRename = async () => {
+    const name = renaming?.trim();
+    setRenaming(null);
+
+    if (!name || name === node.title) {
       return;
     }
 
     try {
-      await createFolder(trimmedName, parentId);
+      await renameFolder(node.id, name);
+
+      if (isSelected) {
+        setSelectedFolder(node.id, name); // to reflect title change in header
+      }
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : String(err));
-    } finally {
-      cancelNewFolderCreation();
     }
   };
 
-  const cancelNewFolderCreation = () => {
-    setNewFolderDraft({ name: "", parentId: "" });
-  };
+  const commitNewFolder = async () => {
+    const name = newFolder?.trim();
+    setNewFolder(null);
 
-  const handleRename = async () => {
-    const id = renameFolderDraft.id;
-    const trimmedName = renameFolderDraft.newName.trim();
-
-    if (!trimmedName || !id || trimmedName === renameFolderDraft.originalName) {
-      setRenameFolderDraft({ id: "", originalName: "", newName: "" });
+    if (!name) {
       return;
     }
 
     try {
-      await renameFolder(id, trimmedName);
-      isSelected && setSelectedFolder(id, trimmedName); // to reflect title change in header
+      await createFolder(name, node.id);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : String(err));
-    } finally {
-      setRenameFolderDraft({ id: "", originalName: "", newName: "" });
     }
   };
 
-  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>, action: string) => {
-    if (e.key === KEY_ENTER) {
-      switch (action) {
-        case ACTION_RENAME_FOLDER:
-          handleRename();
-          break;
-        case ACTION_CREATE_FOLDER:
-          handleCreateNewFolder();
-          break;
-        default:
-          break;
-      }
+  const handleDelete = async () => {
+    const confirmed = await confirmDeletion({
+      title: `Delete ${node.title} folder?`,
+      body: "Folders and bookmarks will be deleted as well.",
+      actionLabel: "Delete folder",
+    });
+
+    if (!confirmed) {
+      return;
     }
 
-    if (e.key === KEY_ESCAPE) {
-      switch (action) {
-        case ACTION_RENAME_FOLDER:
-          setRenameFolderDraft({
-            id: "",
-            originalName: "",
-            newName: "",
-          });
-          break;
-        case ACTION_CREATE_FOLDER:
-          cancelNewFolderCreation();
-          break;
-        default:
-          break;
-      }
+    try {
+      await deleteFolder(node.id);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : String(err));
+    }
+
+    if (isSelected) {
+      setSelectedFolder(ALL_BOOKMARKS_FOLDER, ALL_BOOKMARKS_FOLDER);
     }
   };
 
-  const handleBlur = (e: React.FocusEvent<HTMLInputElement>, action: string) => {
+  const handleDragStart = (e: DragEvent) => {
+    e.stopPropagation();
+    e.dataTransfer.setData(DRAG_TYPE_FOLDER, node.id);
+    e.dataTransfer.effectAllowed = "move";
+    setDragItem({
+      type: DRAGITEM_TYPE_FOLDER,
+      id: node.id,
+    });
+  };
+
+  const stopExpandTimer = () => {
+    clearTimeout(expandTimer.current);
+    expandTimer.current = undefined;
+    setExpanding(false);
+  };
+
+  const handleDragOver = (e: DragEvent) => {
     e.stopPropagation();
 
-    switch (action) {
-      case ACTION_RENAME_FOLDER:
-        handleRename();
-        break;
-      case ACTION_CREATE_FOLDER:
-        handleCreateNewFolder();
-        break;
-      default:
-        break;
+    if (!dragItem) {
+      return;
+    }
+
+    e.preventDefault();
+    e.dataTransfer.dropEffect = "move";
+    setIsDraggedOver(true);
+
+    // open a closed folder if the drag stays over it
+    if (hasChildren && !isExpanded && expandTimer.current === undefined) {
+      setExpanding(true);
+      expandTimer.current = window.setTimeout(() => {
+        setIsExpanded(true);
+        stopExpandTimer();
+      }, AUTO_EXPAND_DELAY_MS);
     }
   };
 
-  const handleDrop = async (e: React.DragEvent<HTMLDivElement>, targetId: string) => {
+  const handleDragLeave = (e: DragEvent) => {
+    if (e.currentTarget.contains(e.relatedTarget as Node | null)) {
+      return;
+    }
+
+    setIsDraggedOver(false);
+    stopExpandTimer();
+  };
+
+  const handleDrop = async (e: DragEvent) => {
     e.preventDefault();
     e.stopPropagation();
-    setDragOverId(null);
+    setIsDraggedOver(false);
+    stopExpandTimer();
+    setDragItem(null);
 
-    const draggedFolderId = e.dataTransfer.getData(DRAG_TYPE_FOLDER);
-    const draggedBookmarkID = e.dataTransfer.getData(DRAG_TYPE_BOOKMARK);
+    const folderId = e.dataTransfer.getData(DRAG_TYPE_FOLDER);
+    const bookmarkId = e.dataTransfer.getData(DRAG_TYPE_BOOKMARK);
 
     try {
-      if (draggedFolderId && targetId) {
-        await moveFolder(draggedFolderId, targetId);
+      if (folderId) {
+        await moveFolder(folderId, node.id);
       }
 
-      if (draggedBookmarkID && targetId) {
-        await moveBookmark(draggedBookmarkID, targetId);
+      if (bookmarkId) {
+        await moveBookmark(bookmarkId, node.id);
       }
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : String(err));
     }
   };
+
+  const isBeingDragged = dragItem?.type === DRAGITEM_TYPE_FOLDER && dragItem.id === node.id;
 
   return (
     <>
-      {isRenaming ? (
-        <div style={{ paddingLeft: indent }} className="py-1 pr-3">
+      {renaming !== null ? (
+        <div style={{ paddingLeft: indent + 24 }} className="flex h-9 items-center gap-1.5 pr-1.5">
+          <Folder size={15} className="text-muted shrink-0" />
           <input
             autoFocus
-            id={`rename-folder-${renameFolderDraft.id}`}
-            value={renameFolderDraft.newName}
-            onChange={(e) => setRenameFolderDraft((prev) => ({ ...prev, newName: e.target.value }))}
+            value={renaming}
+            onChange={(e) => setRenaming(e.target.value)}
             onFocus={(e) => e.currentTarget.select()}
-            onKeyDown={(e) => handleKeyDown(e, ACTION_RENAME_FOLDER)}
-            onBlur={(e) => handleBlur(e, ACTION_RENAME_FOLDER)}
-            className="border-accent/40 bg-surface dark:bg-night-elevated w-full rounded-lg border px-2.5 py-1.5 text-sm outline-none"
+            onKeyDown={(e) => {
+              if (e.key === KEY_ENTER) {
+                commitRename();
+              }
+
+              if (e.key === KEY_ESCAPE) {
+                setRenaming(null);
+              }
+            }}
+            onBlur={commitRename}
+            className="bg-elevated text-ink h-7 w-full rounded-[7px] px-2 text-[13.5px] shadow-[0_0_0_1.5px_var(--color-accent)] outline-none"
           />
         </div>
       ) : (
@@ -192,95 +211,97 @@ const SidebarItem = ({ node, depth }: Props) => {
           role="button"
           draggable
           title={node.title}
-          onDragStart={(e) => {
-            e.stopPropagation();
-            e.dataTransfer.setData(DRAG_TYPE_FOLDER, node.id);
-            e.dataTransfer.effectAllowed = "move";
-          }}
-          onDragOver={(e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            setDragOverId(node.id);
-          }}
-          onDragLeave={() => setDragOverId(null)}
-          onDrop={(e) => handleDrop(e, node.id)}
+          onDragStart={handleDragStart}
+          onDragEnd={() => setDragItem(null)}
+          onDragOver={handleDragOver}
+          onDragLeave={handleDragLeave}
+          onDrop={handleDrop}
           onClick={() => setSelectedFolder(node.id, node.title)}
           style={{ paddingLeft: indent }}
-          className={`group flex cursor-pointer items-center justify-between rounded-xl py-2 pr-1.5 text-sm font-medium transition-colors ${
-            isSelected
-              ? "bg-accent/15 text-accent-strong dark:bg-accent/20 dark:textExpanded-accent-light"
-              : "text-ink/75 hover:bg-ink/5 dark:text-paper/75 dark:hover:bg-white/5"
-          } ${isDraggedOver ? "ring-accent/50 ring-2" : ""}`}
+          className={`group relative flex h-9 cursor-pointer items-center gap-1.5 overflow-hidden rounded-[10px] pr-1.5 text-[13.5px] font-medium ${
+            isDraggedOver
+              ? "bg-accent/14 text-ink shadow-[inset_0_0_0_1.5px_var(--color-accent)]"
+              : isSelected
+                ? "bg-accent/15 text-accent-ink"
+                : "text-ink-2 hover:bg-hover hover:text-ink"
+          } ${isBeingDragged ? "opacity-40" : ""}`}
         >
-          <span className="flex min-w-0 items-center gap-2">
-            {hasChildren ? (
-              <button
+          {Array.from({ length: depth }, (_, i) => (
+            <span
+              key={i}
+              aria-hidden="true"
+              className="bg-line pointer-events-none absolute inset-y-0 w-px"
+              style={{ left: getTreeIndent(i) + 8 }}
+            ></span>
+          ))}
+
+          {hasChildren ? (
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                setIsExpanded((prev) => !prev);
+              }}
+              aria-label={`${isExpanded ? "Collapse" : "Expand"} ${node.title}`}
+              className="text-muted hover:text-ink flex h-[18px] w-[18px] shrink-0 items-center justify-center"
+            >
+              <ChevronRight
+                size={13}
+                strokeWidth={2.5}
+                className={`transition-transform ${isExpanded ? "rotate-90" : ""}`}
+              />
+            </button>
+          ) : (
+            <span aria-hidden="true" className="w-[18px] shrink-0" />
+          )}
+          <Folder size={15} className="shrink-0" />
+          <span className="min-w-0 flex-1 truncate">{node.title}</span>
+
+          {expanding && (
+            <span
+              aria-hidden="true"
+              className="bg-accent absolute bottom-0 left-0 h-0.5"
+              style={{ animation: `kosh-fill ${AUTO_EXPAND_DELAY_MS}ms linear forwards` }}
+            />
+          )}
+
+          {!dragItem && (
+            <span className="absolute inset-y-0 right-0 hidden items-center gap-px rounded-r-[10px] pr-1.5 pl-1 shadow-[-10px_0_8px_var(--surface)] [background:linear-gradient(var(--hover),var(--hover)),var(--surface)] group-focus-within:flex group-hover:flex">
+              <IconButton
+                size="sm"
+                title={`Add subfolder inside ${node.title}`}
                 onClick={(e) => {
                   e.stopPropagation();
-                  setIsExpanded((prev) => !prev);
+                  setIsExpanded(true);
+                  setNewFolder("");
                 }}
-                aria-label={isExpanded ? "Collapse folder" : "Expand folder"}
-                className="text-ink-muted dark:text-paper-muted shrink-0"
               >
-                <ChevronRight
-                  size={13}
-                  style={{
-                    transform: isExpanded ? "rotate(90deg)" : "none",
-                    transition: "transform 120ms",
-                  }}
-                />
-              </button>
-            ) : (
-              <span className="w-[13px] shrink-0" />
-            )}
-            <span
-              className="h-2 w-2 shrink-0 rounded-full"
-              style={{ backgroundColor: node.color }}
-            />
-            <span className="truncate">{node.title}</span>
-          </span>
-          <span className="flex shrink-0 items-center gap-0.5">
-            <IconButton
-              title={`Add subfolder inside ${node.title}`}
-              onClick={(e) => {
-                e.stopPropagation();
-                setIsExpanded(true);
-                setNewFolderDraft((prev) => ({ ...prev, parentId: node.id }));
-              }}
-            >
-              <FolderPlus size={13} />
-            </IconButton>
+                <FolderPlus size={13} />
+              </IconButton>
 
-            <IconButton
-              title={`Rename ${node.title}`}
-              onClick={(e) => {
-                e.stopPropagation();
-                setRenameFolderDraft({
-                  id: node.id,
-                  originalName: node.title,
-                  newName: node.title,
-                });
-              }}
-            >
-              <Pencil size={13} />
-            </IconButton>
+              <IconButton
+                size="sm"
+                title={`Rename ${node.title}`}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setRenaming(node.title);
+                }}
+              >
+                <Pencil size={13} />
+              </IconButton>
 
-            <IconButton
-              title={`Delete ${node.title}`}
-              danger
-              onClick={(e) => {
-                e.stopPropagation();
-                if (window.confirm(`Delete "${node.title}" and everything inside it?`)) {
-                  deleteFolder(node.id).catch((err: unknown) =>
-                    setError(err instanceof Error ? err.message : String(err)),
-                  );
-                  isSelected && setSelectedFolder(ALL_BOOKMARKS_FOLDER, ALL_BOOKMARKS_FOLDER); // reset header title if the folder was selected
-                }
-              }}
-            >
-              <Trash2 size={13} />
-            </IconButton>
-          </span>
+              <IconButton
+                size="sm"
+                title={`Delete ${node.title}`}
+                danger
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleDelete();
+                }}
+              >
+                <Trash2 size={13} />
+              </IconButton>
+            </span>
+          )}
         </div>
       )}
 
@@ -292,17 +313,28 @@ const SidebarItem = ({ node, depth }: Props) => {
         </>
       )}
 
-      {newFolderDraft?.parentId === node.id && (
-        <div style={{ paddingLeft: 16 + (depth + 1) * 18 }} className="py-1 pr-3">
+      {newFolder !== null && (
+        <div
+          style={{ paddingLeft: childIndent + 24 }}
+          className="flex h-9 items-center gap-1.5 pr-1.5"
+        >
+          <Folder size={15} className="text-muted shrink-0" />
           <input
             autoFocus
-            id="add-new-folder"
-            value={newFolderDraft.name ?? ""}
-            onChange={(e) => setNewFolderDraft((prev) => ({ ...prev, name: e.target.value }))}
-            onKeyDown={(e) => handleKeyDown(e, ACTION_CREATE_FOLDER)}
-            onBlur={(e) => handleBlur(e, ACTION_CREATE_FOLDER)}
+            value={newFolder}
+            onChange={(e) => setNewFolder(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === KEY_ENTER) {
+                commitNewFolder();
+              }
+
+              if (e.key === KEY_ESCAPE) {
+                setNewFolder(null);
+              }
+            }}
+            onBlur={commitNewFolder}
             placeholder="Folder name"
-            className="border-accent/40 bg-surface dark:bg-night-elevated w-full rounded-lg border px-2.5 py-1.5 text-sm outline-none"
+            className="bg-elevated text-ink h-7 w-full rounded-[7px] px-2 text-[13.5px] shadow-[0_0_0_1.5px_var(--color-accent)] outline-none"
           />
         </div>
       )}
