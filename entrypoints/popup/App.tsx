@@ -4,16 +4,16 @@ import { ExternalLink, Search } from "lucide-react";
 import useTheme from "@/hooks/useTheme";
 
 import { getAppName } from "@/lib/info";
-import { getFaviconUrl } from "@/lib/image";
 import { getBookmarks } from "@/lib/bookmark";
 import { getHostName, openDashboard, openUrl } from "@/lib/url";
 
 import logo from "@/assets/logo.svg";
+import Favicon from "@/components/Favicon";
 import ErrorAlert from "@/components/ErrorAlert";
 
 import type { Bookmark } from "@/types";
 
-const PAGE_SIZE = 7;
+const MAX_RESULTS = 10;
 
 const App = () => {
   useTheme();
@@ -37,7 +37,7 @@ const App = () => {
     const trimmedQuery = query.trim().toLowerCase();
 
     if (!trimmedQuery) {
-      return bookmarks.slice(0, PAGE_SIZE);
+      return bookmarks.slice(0, MAX_RESULTS);
     }
 
     const result = bookmarks.filter((bookmark) => {
@@ -47,71 +47,55 @@ const App = () => {
       );
     });
 
-    return result.sort((a, b) => b.createdAt - a.createdAt).slice(0, PAGE_SIZE);
+    return result.slice(0, MAX_RESULTS);
   }, [query, bookmarks]);
 
   return (
-    <div className="bg-surface text-ink dark:bg-night dark:text-paper flex h-[480px] w-[360px] flex-col">
-      <div className="border-surface-border dark:border-night-border flex items-center gap-2 border-b px-4 py-3">
-        <span className="flex h-6 w-6 items-center justify-center rounded-md">
-          <img src={logo} alt="logo" />
+    <div className="bg-surface text-ink flex h-[480px] w-[360px] flex-col overflow-hidden">
+      <header className="flex items-center gap-2.5 px-3.5 pt-3.5 pb-3">
+        <img src={logo} alt="logo" className="h-6 w-6" />
+        <span className="mr-auto truncate text-sm font-semibold tracking-tight">
+          {getAppName()}
         </span>
-        <span className="text-sm font-semibold tracking-tight">{getAppName()}</span>
+
         <button
           onClick={() => openDashboard()}
-          className="border-surface-border text-ink-muted hover:text-ink dark:border-night-border dark:text-paper-muted dark:hover:text-paper ml-auto flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors"
+          className="control flex h-7 shrink-0 items-center gap-1.5 px-2.5 text-xs font-medium"
         >
           Dashboard
           <ExternalLink size={12} />
         </button>
-      </div>
+      </header>
 
-      <div className="relative z-99">
-        {error && <ErrorAlert message={error} className="my-2" />}
-      </div>
+      {error && <ErrorAlert message={error} className="mx-3 mb-2" />}
 
-      <div className="px-3 pt-3">
-        <div className="relative">
-          <Search
-            size={15}
-            className="text-ink-muted dark:text-paper-muted pointer-events-none absolute top-1/2 left-3 -translate-y-1/2"
-          />
-          <input
-            autoFocus
-            type="text"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search bookmarks"
-            className="border-surface-border bg-surface-alt focus:border-accent dark:border-night-border dark:bg-night-elevated w-full rounded-full border py-2 pr-3 pl-9 text-sm outline-none"
-          />
-        </div>
-      </div>
+      <label className="control relative mx-3 mb-2 flex h-[38px] shrink-0 items-center pr-3 pl-9">
+        <Search size={15} className="text-muted pointer-events-none absolute left-3" />
+        <input
+          autoFocus
+          type="text"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Search bookmarks"
+          className="placeholder:text-muted min-w-0 flex-1 bg-transparent text-[13.5px] outline-none"
+        />
+      </label>
 
-      <div className="mt-2 flex-1 scrollbar-thin overflow-y-auto px-2 pb-3">
+      <div className="flex scrollbar-thin flex-col gap-px overflow-y-auto px-1.5 pb-2">
         {bookmarks.length === 0 ? (
-          <p className="text-ink-muted dark:text-paper-muted mt-10 text-center text-xs">
-            No bookmarks found.
-          </p>
+          <p className="text-muted mt-10 text-center text-xs">No bookmarks found.</p>
         ) : (
           filteredBookmarks.map((bookmark) => (
             <button
               key={bookmark.id}
+              title={bookmark.title}
               onClick={() => openUrl(bookmark.url)}
-              className="hover:bg-accent/[0.25] flex w-full items-center gap-2.5 rounded-lg px-2 py-2 text-left transition-colors"
+              className="hover:bg-hover flex w-full items-center gap-2.5 rounded-[10px] px-2.5 py-2 text-left"
             >
-              <img
-                src={getFaviconUrl(bookmark.url)}
-                alt=""
-                className="h-5 w-5 shrink-0 rounded-sm"
-                onError={(e) => {
-                  e.currentTarget.style.visibility = "hidden";
-                }}
-              />
+              <Favicon url={bookmark.url} folderId={bookmark.folderId} size={22} />
               <span className="min-w-0 flex-1">
-                <span className="text-ink dark:text-paper block truncate text-sm">
-                  {bookmark.title}
-                </span>
-                <span className="text-ink-muted dark:text-paper-muted block truncate text-xs">
+                <span className="block truncate text-[13px] font-medium">{bookmark.title}</span>
+                <span className="text-muted block truncate text-[11.5px]">
                   {getHostName(bookmark.url)}
                 </span>
               </span>

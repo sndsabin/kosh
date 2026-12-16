@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { isBannerEnabled, toggleBanner as toggleBannerSavedInStorage } from "@/lib/storage";
 
 const useBanner = () => {
-  const [isVisible, setIsVisible] = useState(true);
+  const [isVisible, setIsVisible] = useState(false);
 
   useEffect(() => {
     isBannerEnabled().then((val) => {

@@ -1,116 +1,96 @@
-import { Check, Copy, Trash2 } from "lucide-react";
+import { Check, Copy, Folder, Trash2 } from "lucide-react";
 
-import { getColor } from "@/lib/color";
-import { getFaviconUrl } from "@/lib/image";
+import { getHostName } from "@/lib/url";
 import { formatDate } from "@/lib/formatter";
-import { getDomainLabel, getHostName } from "@/lib/url";
 
-import FolderPath from "./FolderPath";
-
-import { DRAG_TYPE_BOOKMARK } from "@/constants";
+import Checkbox from "./Checkbox";
+import IconButton from "./IconButton";
+import Favicon from "@/components/Favicon";
+import useBookmarkActions from "../hooks/useBookmarkActions";
 
 import type { Bookmark } from "@/types";
 
 interface Props {
   bookmark: Bookmark;
-  copied: boolean;
   selected: boolean;
   duplicate: boolean;
-  showFolderPath: boolean;
-  onDelete: (id: string) => void;
-  onCopy: (bookmark: Bookmark) => void;
-  onToggleSelect: (id: string) => void;
+  folderPath: string | null;
+  onToggleSelect: () => void;
+  onDelete: () => void;
 }
-
 const BookmarkListItem = ({
   bookmark,
-  copied,
   selected,
   duplicate,
-  showFolderPath,
-  onDelete,
-  onCopy,
+  folderPath,
   onToggleSelect,
+  onDelete,
 }: Props) => {
-  const color = getColor(bookmark.folderId);
+  const host = getHostName(bookmark.url);
+  const { copied, copy, onDragStart, onDragEnd, isDragging } = useBookmarkActions(bookmark);
 
   return (
     <div
+      role="listitem"
       draggable
-      onDragStart={(e) => {
-        e.dataTransfer.setData(DRAG_TYPE_BOOKMARK, bookmark.id);
-        e.dataTransfer.effectAllowed = "move";
-      }}
-      onClick={() => window.open(bookmark.url, "_blank", "noopener,noreferrer")}
-      className="group hover:bg-accent/[0.06] flex cursor-pointer items-center gap-3 rounded-xl px-2 py-2 transition-colors"
+      onDragStart={onDragStart}
+      onDragEnd={onDragEnd}
+      className={`group has-[a:focus-visible]:ring-accent relative flex h-14 items-center gap-3.5 rounded-xl px-3 has-[a:focus-visible]:ring-2 ${
+        selected ? "bg-accent/10" : "hover:bg-hover"
+      } ${isDragging ? "opacity-35" : ""}`}
     >
-      <label onClick={(e) => e.stopPropagation()} className="flex shrink-0 items-center">
-        <input
-          type="checkbox"
-          id="select-bookmark"
-          checked={selected}
-          onChange={() => onToggleSelect(bookmark.id)}
-          className="accent-accent h-3.5 w-3.5"
-        />
-      </label>
-      <img
-        src={getFaviconUrl(bookmark.url, 32)}
-        alt=""
-        className="h-6 w-6 shrink-0 rounded-md"
-        onError={(e) => {
-          e.currentTarget.style.visibility = "hidden";
-        }}
+      <Checkbox
+        checked={selected}
+        label={`Select ${bookmark.title}`}
+        onToggle={onToggleSelect}
+        className="relative z-10"
       />
-      <span className="text-ink group-hover:text-accent-strong dark:text-paper dark:group-hover:text-accent-light min-w-0 flex-1 truncate text-sm">
-        {bookmark.title}
-      </span>
 
-      {showFolderPath && (
-        <FolderPath
-          folderId={bookmark.folderId}
-          className="text-ink-muted dark:text-paper-muted hidden max-w-56 shrink-0 text-xs 2xl:flex"
-        />
-      )}
+      <Favicon url={bookmark.url} folderId={bookmark.folderId} size={28} />
 
-      {duplicate && (
-        <span className="hidden shrink-0 rounded-full bg-amber-500/15 px-2 py-0.5 text-[11px] font-medium text-amber-600 sm:block dark:text-amber-400">
-          Duplicate
+      <div className="flex min-w-0 flex-[3_1_240px] flex-col gap-0.5">
+        <span className="flex min-w-0 items-center gap-2" title={bookmark.title}>
+          <a
+            href={bookmark.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-ink truncate text-sm font-medium after:absolute after:inset-0 after:content-[''] focus-visible:outline-none"
+          >
+            <span title={bookmark.title}>{bookmark.title}</span>
+          </a>
+
+          {duplicate && (
+            <span className="shrink-0 rounded-full bg-amber-500 px-2 py-0.5 text-[11px] font-semibold text-[#1f1300]">
+              Duplicate
+            </span>
+          )}
+        </span>
+
+        <span className="text-muted truncate text-xs">{host}</span>
+      </div>
+
+      {folderPath && (
+        <span
+          title={folderPath}
+          className="text-muted relative z-10 flex min-w-0 flex-[2_1_160px] items-center gap-2 text-xs max-lg:hidden"
+        >
+          <Folder size={12} className="shrink-0" />
+          <span className="truncate">{folderPath}</span>
         </span>
       )}
-      <span className="text-ink-muted dark:text-paper-muted hidden truncate text-xs sm:block">
-        {getHostName(bookmark.url)}
-      </span>
-      <span
-        className="hidden shrink-0 rounded-full px-2 py-0.5 text-xs font-medium md:block"
-        style={{ backgroundColor: `${color}1A`, color }}
-      >
-        #{getDomainLabel(bookmark.url)}
-      </span>
 
-      <span className="text-ink-muted/70 dark:text-paper-muted/60 hidden shrink-0 text-[11px] lg:block">
+      <span className="text-muted w-[92px] shrink-0 text-right text-xs max-sm:hidden">
         {formatDate(bookmark.createdAt)}
       </span>
-      <div className="flex shrink-0 items-center gap-0.5">
-        <button
-          onClick={(e) => {
-            e.stopPropagation();
-            onCopy(bookmark);
-          }}
-          aria-label="Copy link"
-          className="text-ink-muted/70 hover:bg-ink/5 hover:text-accent dark:text-paper-muted/60 rounded p-1 transition-colors dark:hover:bg-white/5"
-        >
-          {copied ? <Check size={13} /> : <Copy size={13} />}
-        </button>
-        <button
-          onClick={(e) => {
-            e.stopPropagation();
-            onDelete(bookmark.id);
-          }}
-          aria-label="Delete bookmark"
-          className="text-ink-muted/70 dark:text-paper-muted/60 rounded p-1 transition-colors hover:bg-red-500/10 hover:text-red-500"
-        >
-          <Trash2 size={13} />
-        </button>
+
+      <div className="relative z-10 flex w-16 shrink-0 justify-end gap-0.5 opacity-0 group-focus-within:opacity-100 group-hover:opacity-100">
+        <IconButton title={copied ? "Copied" : "Copy link"} onClick={copy}>
+          {copied ? <Check size={14} className="text-emerald-500" /> : <Copy size={14} />}
+        </IconButton>
+
+        <IconButton title="Delete bookmark" danger onClick={onDelete}>
+          <Trash2 size={14} />
+        </IconButton>
       </div>
     </div>
   );

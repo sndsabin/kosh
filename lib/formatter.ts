@@ -32,3 +32,13 @@ export function escapeHtml(val: string) {
 export function msToSec(val: number) {
   return Math.floor(val / 1000);
 }
+
+export function pluralize(count: number, label: string) {
+  return count === 1 ? label : `${label}s`;
+}
+
+export function shortenFolderPath(path: string) {
+  const parts = path.split("/");
+
+  return parts.length > 2 ? `${parts[0]} / ... / ${parts[parts.length - 1]}` : path;
+}

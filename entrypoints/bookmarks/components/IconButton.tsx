@@ -1,22 +1,26 @@
-import type { ReactNode } from "react";
+import type { ButtonHTMLAttributes, ReactNode } from "react";
 
-interface Props {
+interface Props extends ButtonHTMLAttributes<HTMLButtonElement> {
   title: string;
   children: ReactNode;
   danger?: boolean;
-  className?: string;
-  onClick: (e: React.MouseEvent) => void;
+  size?: "sm" | "md";
 }
 
-const IconButton = ({ title, children, danger, className, onClick }: Props) => {
+const IconButton = ({ title, children, danger, size = "md", className = "", ...rest }: Props) => {
   return (
     <button
-      onClick={onClick}
+      type="button"
       aria-label={title}
       title={title}
-      className={` ${className ?? "text-ink-muted/50 dark:text-paper-muted/40 hidden shrink-0 rounded p-1 group-hover:block"} ${
-        danger ? "hover:text-red-500" : "hover:text-accent"
-      }`}
+      className={`inline-flex shrink-0 items-center justify-center rounded-lg ${
+        size === "sm" ? "h-[26px] w-[26px]" : "h-8 w-8"
+      } ${
+        danger
+          ? "text-red-500 hover:bg-red-500/10 dark:text-red-400"
+          : "text-ink-2 hover:bg-hover hover:text-ink"
+      } ${className}`}
+      {...rest}
     >
       {children}
     </button>

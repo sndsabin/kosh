@@ -6,6 +6,7 @@ import type { Theme, ViewMode } from "@/types";
 const THEME_STORAGE_KEY = "local:koshTheme";
 const BANNER_STORAGE_KEY = "local:koshBanner";
 const VIEW_MODE_STORAGE_KEY = "local:koshViewMode";
+const SIDEBAR_WIDTH_STORAGE_KEY = "local:koshSidebarWidth";
 
 export async function getTheme() {
   const theme = await storage.getItem(THEME_STORAGE_KEY);
@@ -13,10 +14,14 @@ export async function getTheme() {
   if (theme) {
     return theme === THEME_MODE_DARK ? THEME_MODE_DARK : THEME_MODE_LIGHT;
   } else {
-    return window.matchMedia("(prefers-color-scheme: dark)").matches
-      ? THEME_MODE_DARK
-      : THEME_MODE_LIGHT;
+    return getSystemTheme();
   }
+}
+
+export function getSystemTheme() {
+  return window.matchMedia("(prefers-color-scheme: dark)").matches
+    ? THEME_MODE_DARK
+    : THEME_MODE_LIGHT;
 }
 
 export async function setTheme(theme: Theme) {
@@ -42,4 +47,18 @@ export async function isBannerEnabled(): Promise<boolean> {
 export async function toggleBanner() {
   const status = await isBannerEnabled();
   return await storage.setItem(BANNER_STORAGE_KEY, !status);
+}
+
+export async function getSidebarWidth() {
+  const width = await storage.getItem(SIDEBAR_WIDTH_STORAGE_KEY);
+
+  return width ? Number(width) : null;
+}
+
+export async function setSidebarWidth(width: number) {
+  return storage.setItem(SIDEBAR_WIDTH_STORAGE_KEY, width);
+}
+
+export async function clearSidebarWidth() {
+  return storage.removeItem(SIDEBAR_WIDTH_STORAGE_KEY);
 }

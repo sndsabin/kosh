@@ -6,8 +6,8 @@ import { useDashboardStore } from "../store/dashboardStore";
 
 import { getAppName } from "@/lib/info";
 
-import useBanner from "@/hooks/useBanner";
-import useMediaQuery from "@/hooks/useMediaQuery";
+import useBanner from "@/entrypoints/bookmarks/hooks/useBanner";
+import useMediaQuery from "@/entrypoints/bookmarks/hooks/useMediaQuery";
 
 import Header from "../components/Header";
 import Sidebar from "../components/Sidebar";
@@ -15,6 +15,7 @@ import ErrorAlert from "@/components/ErrorAlert";
 import BookmarkLayout from "../components/BookmarkLayout";
 
 import type { Theme } from "@/types";
+import { SUPPORT_URL } from "@/constants";
 
 interface Props {
   theme: Theme;
@@ -28,7 +29,7 @@ const Dashboard = ({ theme, onToggleTheme }: Props) => {
   const { showBanner } = useBanner();
   const isWideEnough = useMediaQuery(`(min-width: ${SIDEBAR_BREAKPOINT}px)`);
 
-  const [isLoading, setIsLoading] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
 
   const error = useDashboardStore((state) => state.error);
   const setError = useDashboardStore((state) => state.setError);
@@ -58,20 +59,22 @@ const Dashboard = ({ theme, onToggleTheme }: Props) => {
   }, [isWideEnough]);
 
   return (
-    <div className="flex h-screen w-full overflow-hidden">
-      <Sidebar title={getAppName()} />
+    <div className="relative flex h-screen w-full overflow-hidden">
+      <Sidebar title={getAppName()!} />
 
-      <div className="flex min-w-0 flex-1 flex-col">
+      <main className="flex min-w-0 flex-1 scrollbar-thin flex-col gap-6 overflow-y-auto px-5 pt-6 pb-7 md:px-9">
         <Header theme={theme} onToggleTheme={onToggleTheme} />
 
+        {error && <ErrorAlert message={error} onDismiss={() => setError(null)} />}
+
         {showBanner && (
-          <p className="border-surface-border bg-surface-alt text-ink-muted dark:border-night-border dark:bg-night-elevated dark:text-paper-muted border-b px-6 py-1.5 text-center text-xs">
+          <p className="text-muted -my-2.5 text-center text-xs">
             If you find this extension useful, please consider{" "}
             <a
-              href="https://github.com/sponsors/sndsabin"
+              href={SUPPORT_URL}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-ink-muted hover:text-ink dark:text-paper-muted dark:hover:text-paper underline"
+              className="text-ink-2 decoration-ink-2/40 underline underline-offset-2 hover:decoration-current"
             >
               supporting it
             </a>
@@ -79,20 +82,14 @@ const Dashboard = ({ theme, onToggleTheme }: Props) => {
           </p>
         )}
 
-        <div className="relative z-99">
-          {error && <ErrorAlert message={error} className="mx-4" />}
-        </div>
-
-        <main className="flex-1 scrollbar-thin overflow-y-auto">
-          {isLoading ? (
-            <div className="text-ink-muted dark:text-paper-muted flex flex-1 items-center justify-center py-24 text-sm">
-              Loading bookmarks…
-            </div>
-          ) : (
-            <BookmarkLayout />
-          )}
-        </main>
-      </div>
+        {isLoading ? (
+          <div className="text-muted flex flex-1 items-center justify-center py-24 text-sm">
+            Loading bookmarks…
+          </div>
+        ) : (
+          <BookmarkLayout />
+        )}
+      </main>
     </div>
   );
 };

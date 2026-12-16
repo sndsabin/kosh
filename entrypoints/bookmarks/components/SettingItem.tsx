@@ -8,10 +8,10 @@ interface Props {
 
 const SettingItem = ({ title, description, children }: Props) => {
   return (
-    <div className="flex items-center justify-between gap-6 py-5 first:pt-0">
-      <div className="min-w-0">
-        <p className="text-ink dark:text-paper text-sm font-medium">{title}</p>
-        <p className="text-ink-muted dark:text-paper-muted mt-0.5 text-xs">{description}</p>
+    <div className="flex items-center gap-4 py-4 shadow-[inset_0_-1px_0_var(--line)]">
+      <div className="min-w-0 flex-1">
+        <p className="text-sm font-medium">{title}</p>
+        <p className="text-muted mt-0.5 text-[12.5px]">{description}</p>
       </div>
       {children}
     </div>
